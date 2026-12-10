@@ -379,6 +379,7 @@
         <li><a href="#participa">Participa</a></li>
         <li><a href="#precios">Precios</a></li>
         <li><a href="#preguntas">Preguntas</a></li>
+        <li><button class="btn btn-claro" type="button" data-plan="prueba">Regístrate ya</button></li>
         <li><a class="btn btn-menta" href="docente.html">Entrar</a></li>
       </ul>
     </nav>
@@ -902,7 +903,7 @@
     ham.setAttribute('aria-label', abrir ? 'Cerrar menú' : 'Abrir menú');
     barra.classList.add('solida');
   });
-  menu.addEventListener('click', function (e) { if (e.target.closest('a')) cerrarMenu(); });
+  menu.addEventListener('click', function (e) { if (e.target.closest('a, [data-plan]')) cerrarMenu(); });
   addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarMenu(); });
 
   var quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
