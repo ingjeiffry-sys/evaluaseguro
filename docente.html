@@ -320,7 +320,7 @@
       $('yoIni').textContent = p.yo.nombre.split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
       var items = [['inicio', 'inicio', 'Inicio'], ['examenes', 'examen', 'Exámenes'], ['banco', 'banco', 'Banco'], ['reportes', 'grafica', 'Reportes'], ['calificaciones', 'lista', 'Calificaciones'], ['participa', 'estrella', 'Participa'], ['estudiantes', 'usuarios', 'Estudiantes']];
       if (p.yo.rol === 'ADMIN') items.push(['docentes', 'docentes', 'Docentes']);
-      if (p.yo.dueno) items.push(['membresias', 'premio', 'Membresías']);
+      if (p.yo.dueno) items.push(['centros', 'escudo', 'Centros'], ['membresias', 'premio', 'Membresías']);
       items.push(['ayuda', 'ayuda', 'Ayuda'], ['cuenta', 'cuenta', 'Mi cuenta']);
       var pend = Number(p.yo.pendientes) || 0;
       $('menu').innerHTML = items.map(function (x) { return '<button class="nav" data-ir="' + x[0] + '">' + ICO(x[1]) + '<span>' + x[2] + (x[0] === 'membresias' && pend ? ' <span class="pildora rojo" style="padding:0 7px;font-size:11px">' + pend + '</span>' : '') + '</span></button>'; }).join('');
@@ -337,7 +337,7 @@
   function ir(v, arg) {
     parar(); S.vista = v; window.scrollTo(0, 0); $('pagina').onclick = null;
     document.querySelectorAll('.nav').forEach(function (n) { n.classList.toggle('on', n.dataset.ir === v || (v === 'editor' || v === 'resultados') && n.dataset.ir === 'examenes'); });
-    ({ inicio: inicio, examenes: examenes, banco: banco, reportes: reportes, estudiantes: estudiantes, docentes: docentes, membresias: membresias, ayuda: ayuda, cuenta: cuenta, editor: editor, resultados: resultados,
+    ({ inicio: inicio, examenes: examenes, banco: banco, reportes: reportes, estudiantes: estudiantes, docentes: function () { docentes(); }, centros: centros, membresias: membresias, ayuda: ayuda, cuenta: cuenta, editor: editor, resultados: resultados,
       participa: function () { window.PARTICIPA({ A: A, panel: S.panel, yo: S.yo, cabeza: cabeza, modal: modal, cerrarModal: cerrarModal }); },
       calificaciones: function () { window.CALIF({ A: A, panel: S.panel, yo: S.yo, excel: bajarExcel, cabeza: cabeza, kpi: kpi, modal: modal, cerrarModal: cerrarModal }); } })[v](arg);   // libreta en calif.js
   }
@@ -1436,35 +1436,104 @@
   }
 
   /* ---------- Docentes (coordinación) ---------- */
-  function docentes() {
+  /* Docentes del centro. Sin cid: el centro de la sesión (administración). Con cid: cualquier centro, desde «Centros» (dueño de la plataforma). */
+  var ROL_TXT = { DUENO: 'Soporte de la plataforma', TITULAR: 'Titular del centro', ADMIN: 'Administración' };
+  function docentes(cid) {
+    var vista = cid ? 'centros' : 'docentes';
     cargando('Cargando docentes…');
-    Promise.all([A({ action: 'docentes' }), A({ action: 'asignaciones' })]).then(function (rs) {
-      if (S.vista !== 'docentes') return;
-      var ds = rs[0].docentes, asig = rs[1].asignaciones;
-      $('pagina').innerHTML = cabeza('Docentes', ds.length + ' docentes · ' + ds.filter(function (d) { return d.activado; }).length + ' ya activaron su cuenta', '<button class="btn primario" id="dNuevo">' + ICO('mas') + ' Agregar docente</button>') +
-        '<div class="tarjeta" style="margin-bottom:14px"><b>' + ICO('escudo') + ' ' + esc(rs[0].centro.nombre) + '</b><p class="suave pequeno" style="margin:6px 0 8px">Código de invitación: los docentes que ya tienen cuenta (por ejemplo, de otro centro) lo escriben en <b>Mi cuenta ▸ Mis centros ▸ Unirme</b>.</p>' +
-          '<div class="filtros"><span class="pildora morado" style="font-size:15px;letter-spacing:1px">' + esc(rs[0].centro.invitacion) + '</span><button class="btn fantasma mini" id="ceCopiar">' + ICO('copiar') + ' Copiar</button><button class="btn fantasma mini" id="ceNuevoCod">' + ICO('recargar') + ' Código nuevo</button><button class="btn fantasma mini" id="ceRenombrar">Cambiar nombre</button></div></div>' +
-        '<div class="tarjeta" style="margin-bottom:14px"><b>' + ICO('llave') + ' Cómo entra cada docente</b><p class="suave pequeno" style="margin:6px 0 0">Entrégale su <b>usuario</b> y su <b>código de activación</b>. En «Activar mi cuenta» crea su contraseña; el código deja de servir. Si olvida la contraseña, usa «Reiniciar acceso» para darle un código nuevo.</p></div>' +
-        '<div class="tarjeta desliza"><table class="tabla"><thead><tr><th>Docente</th><th>Usuario</th><th>Acceso</th><th>Materias</th><th>Último acceso</th><th></th></tr></thead><tbody>' + ds.map(function (d) {
-          return '<tr style="' + (d.activo ? '' : 'opacity:.5') + '"><td><b>' + esc(d.nombre) + '</b> ' + (d.rol === 'ADMIN' ? '<span class="pildora morado">Coordinación</span>' : '') + '</td><td><code>' + esc(d.usuario) + '</code></td>' +
+    var pedido = cid ? A({ action: 'centroVer', centro: cid }).then(function (r) { return [r, { asignaciones: [] }, { registros: r.registros }]; })
+      : Promise.all([A({ action: 'docentes' }), A({ action: 'asignaciones' }), A({ action: 'auditoria' })]);
+    pedido.then(function (rs) {
+      if (S.vista !== vista) return;
+      var r = rs[0], ds = r.docentes, asig = rs[1].asignaciones, regs = rs[2].registros || [], jefe = r.poder !== 'ADMIN', fc = function (x) { return x ? String(x).slice(0, 16).replace('T', ' ').slice(0, 10).split('-').reverse().join('/') + String(x).slice(10, 16).replace('T', ' ') : '—'; };
+      var pill = function (d) { return d.titular ? '<span class="pildora amarillo">' + ICO('premio') + ' Titular</span>' : d.rol === 'ADMIN' ? '<span class="pildora morado">Administración</span>' : ''; };
+      $('pagina').innerHTML = cabeza(cid ? r.centro.nombre : 'Docentes', ds.length + ' miembros · ' + ds.filter(function (d) { return d.rol === 'ADMIN'; }).length + ' en administración · ' + ds.filter(function (d) { return d.activado; }).length + ' ya activaron su cuenta',
+          (cid ? '<button class="btn claro" id="dVolver">← Centros</button>' : '<button class="btn primario" id="dNuevo">' + ICO('mas') + ' Agregar docente</button>')) +
+        '<div class="dos" style="margin-bottom:14px"><div class="tarjeta"><b>' + ICO('escudo') + ' ' + esc(r.centro.nombre) + '</b> <span class="pildora">' + esc(ROL_TXT[r.poder]) + '</span>' +
+          '<p class="suave pequeno" style="margin:6px 0 8px">Código de invitación: los docentes que ya tienen cuenta lo escriben en <b>Mi cuenta ▸ Mis centros ▸ Unirme</b>.</p>' +
+          '<div class="filtros"><span class="pildora morado" style="font-size:15px;letter-spacing:1px">' + esc(r.centro.invitacion) + '</span><button class="btn fantasma mini" id="ceCopiar">' + ICO('copiar') + ' Copiar</button>' +
+          (cid ? '' : '<button class="btn fantasma mini" id="ceNuevoCod">' + ICO('recargar') + ' Código nuevo</button>' + (jefe ? '<button class="btn fantasma mini" id="ceRenombrar">Cambiar nombre</button>' : '')) + '</div></div>' +
+        '<div class="tarjeta"><b>' + ICO('llave') + ' Quién puede hacer qué</b><ul class="pequeno suave" style="margin:6px 0 0;padding-left:18px">' +
+          '<li><b>Titular</b>: la cuenta principal. Nombra o quita administradores, pasa la titularidad y maneja a todos.</li>' +
+          '<li><b>Administración</b>: agrega docentes, reinicia su acceso, los activa o desactiva y les asigna cursos. No toca a otros administradores.</li>' +
+          '<li><b>Reiniciar acceso</b>: la contraseña deja de servir y sale un código de activación nuevo para entregárselo. Si el docente está en otro centro, solo lo hace el soporte de la plataforma.</li></ul></div></div>' +
+        '<div class="tarjeta desliza"><table class="tabla"><thead><tr><th>Miembro</th><th>Usuario</th><th>Acceso</th>' + (cid ? '' : '<th>Materias</th>') + '<th>Último acceso</th><th></th></tr></thead><tbody>' + ds.map(function (d) {
+          var acc = [];
+          if (d.puede) acc.push('<button class="btn fantasma mini" data-reini="' + d.id + '" title="Nueva contraseña con código de activación">' + ICO('recargar') + ' Reiniciar acceso</button>');
+          if (jefe && !d.titular) acc.push('<button class="btn fantasma mini" data-rol="' + d.id + '" data-r="' + d.rol + '">' + (d.rol === 'ADMIN' ? 'Quitar administración' : 'Hacer administración') + '</button>');
+          if (jefe && d.rol === 'ADMIN' && !d.titular && d.activo) acc.push('<button class="btn fantasma mini" data-tit="' + d.id + '">' + ICO('premio') + ' Hacer titular</button>');
+          if (d.puede && !d.titular) acc.push('<button class="btn fantasma icono" data-act="' + d.id + '" data-a="' + (d.activo ? 1 : 0) + '" title="' + (d.activo ? 'Desactivar' : 'Activar') + '">' + ICO(d.activo ? 'x' : 'check') + '</button>');
+          return '<tr style="' + (d.activo ? '' : 'opacity:.5') + '"><td><b>' + esc(d.nombre) + '</b> ' + pill(d) + (d.otrosCentros ? '<div class="tenue pequeno">También en ' + d.otrosCentros + ' centro' + (d.otrosCentros > 1 ? 's' : '') + '</div>' : '') + '</td>' +
+            '<td><code>' + esc(d.usuario) + '</code>' + (d.correo ? '<div class="tenue pequeno">' + esc(d.correo) + '</div>' : '') + '</td>' +
             '<td>' + (d.activado ? '<span class="pildora verde">' + ICO('check') + ' Activada</span>' : '<span class="pildora amarillo" title="Código de activación">' + ICO('llave') + ' ' + esc(d.activacion) + '</span> <button class="btn fantasma icono" data-cp="Usuario: ' + esc(d.usuario) + ' · Código de activación: ' + esc(d.activacion) + '" title="Copiar">' + ICO('copiar') + '</button>') + '</td>' +
-            '<td><button class="btn fantasma mini" data-asig="' + d.id + '">' + ICO('libro') + ' ' + d.materias + '</button></td><td class="pequeno suave">' + FECHA(d.ultimoAcceso) + '</td>' +
-            '<td style="white-space:nowrap"><button class="btn fantasma mini" data-reini="' + d.id + '">' + ICO('recargar') + ' Reiniciar acceso</button><button class="btn fantasma icono" data-rol="' + d.id + '" data-r="' + d.rol + '" title="Cambiar rol">' + ICO('docentes') + '</button>' +
-            '<button class="btn fantasma icono" data-act="' + d.id + '" data-a="' + (d.activo ? 1 : 0) + '" title="' + (d.activo ? 'Desactivar' : 'Activar') + '">' + ICO(d.activo ? 'x' : 'check') + '</button></td></tr>';
-        }).join('') + '</tbody></table></div>';
-      $('ceCopiar').onclick = function () { copiar('Código de invitación de ' + rs[0].centro.nombre + ': ' + rs[0].centro.invitacion); };
-      $('ceNuevoCod').onclick = function () { confirmar('¿Crear un código nuevo?', 'El código anterior deja de servir. Quienes ya se unieron siguen en el centro.', 'Crear', function () { A({ action: 'guardarCentro', nuevaInvitacion: true }).then(function () { AVISO('Código nuevo creado'); docentes(); }); }); };
-      $('ceRenombrar').onclick = function () { var n = prompt('Nombre del centro:', rs[0].centro.nombre); if (n) A({ action: 'guardarCentro', nombre: n }).then(function () { AVISO('Nombre cambiado'); abrirApp().then(function () { ir('docentes'); }); }).catch(function (er) { AVISO(er.message, 'error'); }); };
-      var guardar = function (doc, msg) { A({ action: 'guardarDocente', docente: doc }).then(function () { AVISO(msg); docentes(); }).catch(function (er) { AVISO(er.message, 'error'); }); };
+            (cid ? '' : '<td><button class="btn fantasma mini" data-asig="' + d.id + '">' + ICO('libro') + ' ' + d.materias + '</button></td>') + '<td class="pequeno suave">' + FECHA(d.ultimoAcceso) + '</td>' +
+            '<td style="white-space:nowrap">' + (acc.join('') || '<span class="tenue pequeno">—</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="tarjeta desliza" style="margin-top:14px"><h3>' + ICO('lista') + ' Registro de cambios</h3>' + (regs.length ? '<table class="tabla"><thead><tr><th>Fecha</th><th>Quién</th><th>Qué hizo</th><th>A quién</th></tr></thead><tbody>' + regs.slice(0, 60).map(function (x) {
+          return '<tr><td class="pequeno" style="white-space:nowrap">' + esc(fc(x.fecha)) + '</td><td><code>' + esc(x.quien) + '</code></td><td>' + esc(x.accion) + (x.detalle ? '<div class="tenue pequeno">' + esc(x.detalle) + '</div>' : '') + '</td><td><code>' + esc(x.objetivo || '') + '</code></td></tr>'; }).join('') + '</tbody></table>' : '<p class="suave">Todavía no hay cambios registrados.</p>') + '</div>';
+      var recargar = function () { docentes(cid); };
+      var guardar = function (doc, msg) {
+        return A(cid ? { action: 'centroMiembro', centro: cid, docente: doc } : { action: 'guardarDocente', docente: doc }).then(function (x) {
+          if (x.activacion) modal('<h2>' + ICO('llave') + ' Código para ' + esc(x.usuario) + '</h2><p class="suave pequeno">Entrégaselo en persona o por un medio privado. En la página de entrada elige «Activar mi cuenta» y crea su contraseña; el código sirve una sola vez.</p>' +
+            '<p style="font-size:18px">Usuario: <code>' + esc(x.usuario) + '</code><br>Código: <b style="letter-spacing:2px">' + esc(x.activacion) + '</b></p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn claro" id="acCopiar">' + ICO('copiar') + ' Copiar</button><button class="btn primario" data-cerrar>Listo</button></div>');
+          if (x.activacion) $('acCopiar').onclick = function () { copiar('Usuario: ' + x.usuario + ' · Código de activación: ' + x.activacion); };
+          AVISO(msg); recargar();
+        }).catch(function (er) { AVISO(er.message, 'error'); });
+      };
+      $('ceCopiar').onclick = function () { copiar('Código de invitación de ' + r.centro.nombre + ': ' + r.centro.invitacion); };
+      if ($('dVolver')) $('dVolver').onclick = function () { centros(); };
+      if ($('ceNuevoCod')) $('ceNuevoCod').onclick = function () { confirmar('¿Crear un código nuevo?', 'El código anterior deja de servir. Quienes ya se unieron siguen en el centro.', 'Crear', function () { A({ action: 'guardarCentro', nuevaInvitacion: true }).then(function () { AVISO('Código nuevo creado'); recargar(); }); }); };
+      if ($('ceRenombrar')) $('ceRenombrar').onclick = function () { var n = prompt('Nombre del centro:', r.centro.nombre); if (n) A({ action: 'guardarCentro', nombre: n }).then(function () { AVISO('Nombre cambiado'); abrirApp().then(function () { ir('docentes'); }); }).catch(function (er) { AVISO(er.message, 'error'); }); };
       $('pagina').onclick = function (e) {
-        var b = e.target.closest('[data-cp],[data-reini],[data-rol],[data-act],[data-asig],#dNuevo'); if (!b) return;
+        var b = e.target.closest('[data-cp],[data-reini],[data-rol],[data-act],[data-asig],[data-tit],#dNuevo'); if (!b) return;
+        var d = ds.find(function (x) { return x.id === (b.dataset.reini || b.dataset.rol || b.dataset.act || b.dataset.asig || b.dataset.tit); }) || {};
         if (b.dataset.cp) copiar(b.dataset.cp);
-        if (b.id === 'dNuevo') { modal('<h2>' + ICO('mas') + ' Agregar docente</h2><label class="campo"><span>Nombre completo</span><input class="entrada" id="dnNombre"></label><label class="campo"><span>Rol</span><select class="entrada" id="dnRol"><option value="DOCENTE">Docente</option><option value="ADMIN">Coordinación (ve todo)</option></select></label><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn claro" data-cerrar>Cancelar</button><button class="btn primario" id="dnOk">Agregar</button></div>');
-          $('dnOk').onclick = function () { cerrarModal(); guardar({ nombre: $('dnNombre').value, rol: $('dnRol').value }, 'Docente agregado'); }; }
-        if (b.dataset.reini) confirmar('¿Reiniciar el acceso?', 'Su contraseña deja de servir y se crea un código de activación nuevo.', 'Reiniciar', function () { guardar({ id: b.dataset.reini, reiniciar: true }, 'Código nuevo creado'); });
-        if (b.dataset.rol) guardar({ id: b.dataset.rol, rol: b.dataset.r === 'ADMIN' ? 'DOCENTE' : 'ADMIN' }, 'Rol cambiado');
-        if (b.dataset.act) guardar({ id: b.dataset.act, activo: b.dataset.a !== '1' }, b.dataset.a === '1' ? 'Desactivado' : 'Activado');
-        if (b.dataset.asig) { var d = ds.find(function (x) { return x.id === b.dataset.asig; }); editarAsignaciones(d, asig); }
+        if (b.id === 'dNuevo') { modal('<h2>' + ICO('mas') + ' Agregar docente</h2><label class="campo"><span>Nombre completo</span><input class="entrada" id="dnNombre"></label>' +
+            (jefe ? '<label class="campo"><span>Rol</span><select class="entrada" id="dnRol"><option value="DOCENTE">Docente</option><option value="ADMIN">Administración</option></select></label>' : '') +
+            '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn claro" data-cerrar>Cancelar</button><button class="btn primario" id="dnOk">Agregar</button></div>');
+          $('dnOk').onclick = function () { cerrarModal(); guardar({ nombre: $('dnNombre').value, rol: $('dnRol') ? $('dnRol').value : 'DOCENTE' }, 'Docente agregado'); }; }
+        if (b.dataset.reini) confirmar('¿Reiniciar el acceso de ' + d.nombre + '?', 'Su contraseña deja de servir, se cierran sus claves de IA y sale un código de activación nuevo para entregárselo.', 'Reiniciar', function () { guardar({ id: d.id, reiniciar: true }, 'Acceso reiniciado'); });
+        if (b.dataset.rol) confirmar(b.dataset.r === 'ADMIN' ? '¿Quitarle la administración a ' + d.nombre + '?' : '¿Hacer administración a ' + d.nombre + '?', b.dataset.r === 'ADMIN' ? 'Sigue como docente del centro.' : 'Podrá agregar docentes, reiniciar su acceso y asignar cursos. No podrá tocar a otros administradores.', 'Confirmar',
+          function () { guardar({ id: d.id, rol: b.dataset.r === 'ADMIN' ? 'DOCENTE' : 'ADMIN' }, 'Rol cambiado'); });
+        if (b.dataset.tit) confirmar('¿Hacer titular a ' + d.nombre + '?', 'Pasa a ser la cuenta principal del centro: nombra administradores y maneja a todos. ' + (cid ? '' : 'Tú sigues en administración.'), 'Pasar titularidad', function () {
+          A({ action: 'transferirTitular', docenteId: d.id, centro: cid || '' }).then(function () { AVISO('Titularidad pasada a ' + d.nombre); cid ? recargar() : abrirApp().then(function () { ir('docentes'); }); }).catch(function (er) { AVISO(er.message, 'error'); }); });
+        if (b.dataset.act) confirmar(b.dataset.a === '1' ? '¿Desactivar a ' + d.nombre + '?' : '¿Activar a ' + d.nombre + '?', b.dataset.a === '1' ? 'No podrá entrar a este centro. Sus exámenes y notas se conservan.' : 'Vuelve a entrar a este centro.', 'Confirmar',
+          function () { guardar({ id: d.id, activo: b.dataset.a !== '1' }, b.dataset.a === '1' ? 'Desactivado' : 'Activado'); });
+        if (b.dataset.asig) editarAsignaciones(d, asig);
+      };
+    }).catch(function (e) { $('pagina').innerHTML = '<div class="tarjeta"><p class="error">' + esc(e.message) + '</p></div>'; });
+  }
+
+  /* ---------- Centros (solo el dueño de la plataforma) ---------- */
+  function centros() {
+    S.vista = 'centros'; cargando('Cargando centros…');
+    A({ action: 'centrosListar' }).then(function (r) {
+      if (S.vista !== 'centros') return;
+      var fc = function (x) { return x ? String(x).slice(0, 10).split('-').reverse().join('/') : '—'; }, cs = r.centros;
+      $('pagina').innerHTML = cabeza('Centros', cs.length + ' centros · ' + cs.filter(function (c) { return !c.vencida; }).length + ' con Plan Centro al día') +
+        '<div class="tarjeta desliza"><table class="tabla"><thead><tr><th>Centro</th><th>Titular</th><th>Miembros</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>' + (cs.length ? cs.map(function (c) {
+          var col = c.vencida ? 'rojo' : c.dias <= 15 ? 'amarillo' : 'verde';
+          return '<tr style="' + (c.activo ? '' : 'opacity:.5') + '"><td><b>' + esc(c.nombre) + '</b><div class="tenue pequeno">' + esc(c.tipo || '') + ' · código ' + esc(c.invitacion) + '</div></td>' +
+            '<td>' + (c.titular ? esc(c.titular.nombre) + '<div class="tenue pequeno"><code>' + esc(c.titular.usuario) + '</code></div>' : '<span class="pildora rojo">Sin administración</span>') + '</td>' +
+            '<td>' + c.miembros + '<div class="tenue pequeno">' + c.admins + ' en administración</div></td><td>' + esc(c.plan || 'Sin plan') + (c.sinTope ? '<div class="tenue pequeno">Sin tope de docentes</div>' : '') + '</td>' +
+            '<td style="white-space:nowrap">' + fc(c.vence) + ' <span class="pildora ' + col + '">' + (c.vencida ? 'Vencido' : c.dias + ' d') + '</span></td>' +
+            '<td style="white-space:nowrap"><button class="btn primario mini" data-ver="' + esc(c.id) + '">Administrar</button><button class="btn fantasma mini" data-plan="' + esc(c.id) + '">' + ICO('mas') + ' Plan</button></td></tr>';
+        }).join('') : '<tr><td colspan="6" class="suave">Todavía no hay centros.</td></tr>') + '</tbody></table></div>';
+      $('pagina').onclick = function (e) {
+        var v = e.target.closest('[data-ver]'); if (v) { docentes(v.dataset.ver); return; }
+        var p = e.target.closest('[data-plan]'); if (!p) return;
+        var c = cs.find(function (x) { return x.id === p.dataset.plan; });
+        modal('<h2>' + ICO('premio') + ' Plan Centro · ' + esc(c.nombre) + '</h2><p class="suave pequeno">Cubre a todos los miembros activos del centro' + (c.sinTope ? '' : ' (hasta el tope del plan)') + '. Se alarga desde hoy o desde su vencimiento actual.</p>' +
+          '<div class="fila"><label class="campo"><span>Meses</span><input class="entrada" id="cpMeses" type="number" min="1" max="36" value="12" inputmode="numeric"></label><label class="campo"><span>O vence el</span><input class="entrada" id="cpVence" type="date"></label></div>' +
+          '<div class="fila"><label class="campo"><span>Monto</span><input class="entrada" id="cpMonto" type="number" min="0" step="0.01" inputmode="decimal" value="300"></label><label class="campo"><span>Moneda</span><select class="entrada" id="cpMoneda"><option>USD</option><option>DOP</option></select></label></div>' +
+          '<label class="campo"><span>Método</span><select class="entrada" id="cpMetodo"><option>Transferencia</option><option>PayPal</option><option>Efectivo</option><option>Cortesía</option><option>Otro</option></select></label>' +
+          '<label class="campo"><span>Nota</span><input class="entrada" id="cpNota" maxlength="200"></label><div class="error" id="cpError"></div>' +
+          '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn claro" data-cerrar>Cancelar</button><button class="btn primario" id="cpOk">Registrar</button></div>');
+        $('cpOk').onclick = function () {
+          var b = this; b.disabled = true;
+          A({ action: 'centroPlan', centro: c.id, plan: 'Plan Centro', meses: Number($('cpMeses').value), vence: $('cpVence').value, monto: $('cpMonto').value === '' ? 0 : Number($('cpMonto').value), moneda: $('cpMoneda').value, metodo: $('cpMetodo').value, nota: $('cpNota').value })
+            .then(function (x) { cerrarModal(); AVISO('Plan registrado · vence el ' + fc(x.vence)); centros(); }).catch(function (er) { $('cpError').textContent = er.message; b.disabled = false; });
+        };
       };
     }).catch(function (e) { $('pagina').innerHTML = '<div class="tarjeta"><p class="error">' + esc(e.message) + '</p></div>'; });
   }
@@ -1524,7 +1593,7 @@
       var fc = function (x) { return x ? String(x).slice(0, 10).split('-').reverse().join('/') : '—'; }, nom = {};
       r.docentes.forEach(function (d) { nom[d.id] = d.nombre; });
       var conAcceso = r.docentes.filter(function (d) { return d.dueno || !d.vencida; }).length;
-      $('pagina').innerHTML = cabeza('Membresías', conAcceso + ' con acceso · ' + (r.docentes.length - conAcceso) + ' vencidas') + solicitudesHtml(sol) +
+      $('pagina').innerHTML = cabeza('Membresías', conAcceso + ' con acceso · ' + (r.docentes.length - conAcceso) + ' vencidas', '<button class="btn claro" id="mbCentros">' + ICO('escudo') + ' Ver por centro</button>') + solicitudesHtml(sol) +
         '<div class="dos"><div class="tarjeta desliza"><h3>' + ICO('usuarios') + ' Docentes</h3><table class="tabla"><thead><tr><th>Docente</th><th>Plan</th><th>Vence</th><th>Días</th><th>Pagado</th><th></th></tr></thead><tbody>' +
         r.docentes.map(function (d) {
           var col = d.dueno ? 'morado' : d.vencida ? 'rojo' : d.dias <= 5 ? 'amarillo' : 'verde';
@@ -1555,6 +1624,7 @@
           .then(function (x) { AVISO('Pago registrado · vence el ' + fc(x.vence)); membresias(); }).catch(function (er) { AVISO(er.message, 'error'); b.disabled = false; });
       };
       $('pagina').onclick = function (e) {
+        if (e.target.closest('#mbCentros')) { ir('centros'); return; }
         var f = e.target.closest('[data-solest]'); if (f) { SOL_EST = f.dataset.solest; membresias(); return; }
         var porId = function (id) { return sol.solicitudes.filter(function (x) { return x.id === id; })[0]; };
         var sa = e.target.closest('[data-sap]'); if (sa) { aprobarSolicitud(porId(sa.dataset.sap)); return; }
