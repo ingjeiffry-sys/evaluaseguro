@@ -605,7 +605,7 @@
         <p>Empieza gratis. Sin tarjeta de crédito.</p>
       </div>
       <div class="precios" id="planes"></div>
-      <p class="letra revelar">Precios en dólares. Pago por transferencia bancaria (República Dominicana); PayPal muy pronto.<br><small>*La IA integrada depende de servicios externos: el cupo puede ajustarse y en horas de mucha demanda puede tardar o no estar disponible. Con tu propia IA conectada no dependes de ese cupo.</small></p>
+      <p class="letra revelar">Precios en dólares. Pago por transferencia bancaria (República Dominicana); PayPal muy pronto. Cupón <b>BIENVENIDA</b>: 20 % de descuento en tu primer pago.<br><small>*La IA integrada depende de servicios externos: el cupo puede ajustarse y en horas de mucha demanda puede tardar o no estar disponible. Con tu propia IA conectada no dependes de ese cupo.</small></p>
     </div>
   </section>
 
@@ -695,7 +695,7 @@
       incluye: DOCENTE_INCLUYE },
     { id: 'docente_anual', nombre: 'Pro anual', desc: 'El mismo plan, pagando una vez al año.', precio: 'US$48', periodo: '/año', extra: 'Ahorras 20 %', boton: 'Elegir anual', destacado: true,
       incluye: DOCENTE_INCLUYE.concat(['Un solo pago al año: ahorras US$12']) },
-    { id: 'centro', nombre: 'Centro educativo', desc: 'Para todo el equipo docente.', precio: 'Desde US$300', periodo: '/año', extra: 'Hasta 15 docentes', boton: 'Solicitar para mi centro',
+    { id: 'centro', nombre: 'Centro educativo', desc: 'Para todo el equipo docente.', precio: 'Desde US$300', periodo: '/año escolar', extra: 'Agosto a junio · hasta 15 docentes', boton: 'Solicitar para mi centro',
       incluye: ['Hasta 15 docentes con plan Pro', 'Cuenta de Administración del centro: ve los exámenes, resultados y reportes de todo el centro', 'Cursos, estudiantes y exámenes ilimitados', 'Tarjetas de PIN por curso', 'IA integrada para cada docente (cupo diario*) y cada uno puede conectar su propia IA', 'Reportes por curso y soporte directo'] }
   ];
 
@@ -759,7 +759,7 @@
     e.preventDefault();
     if (enviar.disabled) return;
     errGeneral.textContent = '';
-    var d = { action: 'solicitarCuenta', nombre: form.nombre.value.trim(), contacto: form.contacto.value.trim(), centro: form.centro.value.trim(), plan: selPlan.value };
+    var d = { action: 'solicitarCuenta', nombre: form.nombre.value.trim(), contacto: form.contacto.value.trim(), centro: form.centro.value.trim(), plan: selPlan.value, ref: localStorage.getItem('es_ref') || '' };
     if (!validar(d)) return;
     if (!window.EXAMEN_API) { errGeneral.textContent = 'El servicio no está disponible en este momento. Intenta más tarde.'; return; }
     enviar.disabled = true; form.setAttribute('aria-busy', 'true');

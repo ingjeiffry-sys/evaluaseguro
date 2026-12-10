@@ -272,7 +272,7 @@
     gs.onload = function () {
       google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT_ID, callback: function (r) {
         $('gError').textContent = '';
-        API({ action: 'entrarGoogle', credencial: r.credential, modo: modoEntrada() }).then(function (x) { entrar(x); if (x.nueva) AVISO('¡Bienvenido! Tienes ' + 'Pro gratis por unos días; luego sigues en el plan Gratis.'); }).catch(function (er) { $('gError').textContent = er.message; });
+        API({ action: 'entrarGoogle', credencial: r.credential, modo: modoEntrada(), ref: localStorage.getItem('es_ref') || '' }).then(function (x) { entrar(x); if (x.nueva) AVISO('¡Bienvenido! Tienes ' + 'Pro gratis por unos días; luego sigues en el plan Gratis.'); }).catch(function (er) { $('gError').textContent = er.message; });
       } });
       google.accounts.id.renderButton($('gBtn'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es' });
       $('gEntrar').classList.remove('oculto');
@@ -291,6 +291,8 @@
       : API({ action: 'olvideClave', cuenta: $('oCuenta').value }).then(function (r) { $('oMsg').textContent = r.mensaje; $('oPaso2').classList.remove('oculto'); b.textContent = 'Guardar y entrar'; }))
       .catch(function (er) { $('oError').textContent = er.message; }).then(function () { b.disabled = false; });
   };
+  /* Enlace de referido (docente.html?ref=CÓDIGO): se guarda para la cuenta nueva. */
+  (function () { var m = /[?&]ref=([A-Za-z0-9]{6})/.exec(location.search); if (m) localStorage.setItem('es_ref', m[1].toUpperCase()); })();
   function modoEntrada() { var b = document.querySelector('#aModo .on'); return b ? b.dataset.modo : 'DOCENTE'; }
   $('aModo').onclick = function (e) { var b = e.target.closest('[data-modo]'); if (!b) return; document.querySelectorAll('#aModo [data-modo]').forEach(function (x) { x.classList.toggle('on', x === b); }); try { localStorage.setItem('es-modo', b.dataset.modo); } catch (er) {} };
   try { if (localStorage.getItem('es-modo') === 'ADMIN') $('aModo').querySelector('[data-modo="ADMIN"]').click(); } catch (er) {}
@@ -1476,7 +1478,7 @@
   }
 
   /* ---------- Membresías (solo la cuenta dueña, instalación de venta) ---------- */
-  var PLAN_NOM = { prueba: 'Prueba gratis', docente_mensual: 'Docente mensual', docente_anual: 'Docente anual', centro: 'Plan Centro' };
+  var PLAN_NOM = { prueba: 'Prueba gratis', docente_mensual: 'Pro mensual', docente_anual: 'Pro anual', centro: 'Plan Centro por año escolar' };
   function nomPlan(k, pl) { return (PLAN_NOM[k] || k) + (pl && pl.docentes ? ' (hasta ' + pl.docentes + ' docentes)' : ''); }
   var SOL_EST = 'PENDIENTE';
   function solicitudesHtml(r) {
@@ -1582,6 +1584,7 @@
     miCorreo();
     misCentros();
     renovarPlan();
+    invitar();
     conectarIA();
     if (window.ES_CLAVE_IA) window.ES_CLAVE_IA($('pagina'));
   }
@@ -1611,11 +1614,13 @@
     var caja = document.createElement('div'); caja.className = 'tarjeta'; caja.style.marginTop = '14px';
     caja.innerHTML = '<h3>' + ICO('premio') + ' Renovar o cambiar de plan</h3><label class="campo"><span>Plan</span><select class="entrada" id="rpPlan">' + pagos.map(function (k) {
       var pl = y.planes[k]; return '<option value="' + esc(k) + '">' + esc(nomPlan(k, pl) + ' · ' + pl.monto + ' ' + (pl.moneda || 'DOP') + (pl.meses ? ' / ' + pl.meses + ' mes' + (pl.meses > 1 ? 'es' : '') : '')) + '</option>'; }).join('') + '</select></label>' +
-      '<div class="error" id="rpError"></div><button class="btn primario" id="rpOk">Solicitar</button><div id="rpRes"></div>';
+      '<label class="campo"><span>Cupón (opcional)</span><input class="entrada" id="rpCupon" autocapitalize="characters" placeholder="' + (y.primerPago ? 'BIENVENIDA = 20 % en tu primer pago' : '') + '" value="' + (y.primerPago ? 'BIENVENIDA' : '') + '"></label><p class="pequeno" id="rpPrecio"></p>' +
+      (y.paypal ? '<div id="rpPaypal" style="max-width:360px;margin:6px 0 12px"></div><p class="suave pequeno">o por transferencia bancaria:</p>' : '') +
+      '<div class="error" id="rpError"></div><button class="btn ' + (y.paypal ? 'claro' : 'primario') + '" id="rpOk">Pagar por transferencia</button><div id="rpRes"></div>';
     $('pagina').appendChild(caja);
     $('rpOk').onclick = function () {
       var b = this; b.disabled = true; $('rpError').textContent = '';
-      A({ action: 'solicitarPago', plan: $('rpPlan').value }).then(function (r) {
+      A({ action: 'solicitarPago', plan: $('rpPlan').value, cupon: $('rpCupon').value }).then(function (r) {
         var P = window.PAGO;
         $('rpRes').innerHTML = '<div class="tarjeta" style="margin-top:12px;border-left:5px solid var(--verde)"><p style="margin:0">Tu código de solicitud: <b style="font-size:20px">' + esc(r.codigo) + '</b> <button type="button" class="btn fantasma mini" id="rpCopiar">' + ICO('copiar') + ' Copiar</button></p>' +
           '<p class="suave pequeno">Monto: <b>' + esc(r.monto + ' ' + r.moneda) + '</b>. Escribe el código y tu nombre en la nota de la transferencia. Cuando la verifiquemos, tu acceso se alarga solo.</p>' +
@@ -1624,6 +1629,43 @@
         $('rpCopiar').onclick = function () { copiar(r.codigo); };
       }).catch(function (er) { $('rpError').textContent = er.message; }).then(function () { b.disabled = false; });
     };
+    /* Precio con cupón (lo calcula el servidor). */
+    function precio() {
+      var c = $('rpCupon').value.trim(); $('rpPrecio').textContent = '';
+      if (!c) return;
+      A({ action: 'verCupon', plan: $('rpPlan').value, cupon: c }).then(function (r) { $('rpPrecio').innerHTML = 'Con el cupón ' + esc(r.cupon) + ' (−' + r.pct + ' %) pagas <b>US$' + esc(String(r.monto)) + '</b>.'; })
+        .catch(function (er) { $('rpPrecio').textContent = er.message; });
+    }
+    $('rpCupon').onchange = precio; $('rpPlan').onchange = precio; precio();
+    if (y.paypal) pagarPaypal(y);
+  }
+  /* Botón de PayPal: la orden y el cobro los hace el servidor; aquí solo se muestra el botón. */
+  function pagarPaypal(y) {
+    function pintar() {
+      if (!$('rpPaypal')) return;
+      window.paypal.Buttons({ style: { layout: 'vertical', label: 'pay' },
+        createOrder: function () { $('rpError').textContent = ''; return A({ action: 'paypalCrear', plan: $('rpPlan').value, cupon: $('rpCupon').value }).then(function (r) { return r.orden; }); },
+        onApprove: function (d) { return A({ action: 'paypalCapturar', orden: d.orderID }).then(function (r) { AVISO('¡Pago recibido! Tu plan Pro vence el ' + r.vence.split('-').reverse().join('/') + '.'); return refrescarPanel().then(function () { ir('cuenta'); }); }); },
+        onError: function (er) { $('rpError').textContent = (er && er.message) || 'PayPal no pudo completar el pago.'; }
+      }).render('#rpPaypal');
+    }
+    if (window.paypal) return pintar();
+    var sc = document.createElement('script'); sc.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(y.paypal) + '&currency=USD&intent=capture'; sc.onload = pintar; document.head.appendChild(sc);
+  }
+
+  /* ---------- Invita a un colega (referidos) ---------- */
+  function invitar() {
+    var y = S.panel.yo; if (!y.venta || y.dueno) return;
+    var caja = document.createElement('div'); caja.className = 'tarjeta'; caja.style.marginTop = '14px';
+    caja.innerHTML = '<h3>' + ICO('premio') + ' Invita a un colega y gana meses gratis</h3><p class="suave pequeno">Por cada colega que entre con tu enlace y haga su primer pago, ganas <b>1 mes de Pro</b> (hasta 12). Tu colega tiene 20 % de descuento con el cupón BIENVENIDA.</p><div id="invRes" class="suave">Cargando…</div>';
+    $('pagina').appendChild(caja);
+    A({ action: 'miReferido' }).then(function (r) {
+      var url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'docente.html?ref=' + r.codigo;
+      $('invRes').innerHTML = '<div class="filtros"><input class="entrada" readonly value="' + esc(url) + '" style="flex:1"><button class="btn claro" id="invCopiar">Copiar enlace</button>' +
+        '<a class="btn claro" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Te recomiendo EvaluaSeguro para hacer exámenes en línea que no se pueden copiar: ' + url) + '">Enviar por WhatsApp</a></div>' +
+        '<p class="pequeno">Colegas que entraron: <b>' + r.invitados + '</b> · Meses ganados: <b>' + r.ganados + '</b> de ' + r.maximo + '</p>';
+      $('invCopiar').onclick = function () { copiar(url); };
+    }).catch(function (er) { $('invRes').textContent = er.message; });
   }
 
   /* ---------- Mis centros (escuela, liceo, universidad…) ---------- */
