@@ -16,6 +16,7 @@
 <script src="word.js?v=2" defer></script>
 <script src="tipos.js?v=1"></script>
 <script src="calif.js?v=2" defer></script>
+<script src="participa.js?v=1" defer></script>
 <style>
   /* Acceso */
   .acceso { min-height: 100vh; display: grid; place-items: center; padding: 20px 16px; }
@@ -268,7 +269,7 @@
       $('selCentro').innerHTML = opc.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join(''); $('selCentro').value = p.yo.centro + '|' + p.yo.rol;
       $('selCentro').classList.toggle('oculto', opc.length < 2);
       $('yoIni').textContent = p.yo.nombre.split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
-      var items = [['inicio', 'inicio', 'Inicio'], ['examenes', 'examen', 'Exámenes'], ['banco', 'banco', 'Banco'], ['reportes', 'grafica', 'Reportes'], ['calificaciones', 'lista', 'Calificaciones'], ['estudiantes', 'usuarios', 'Estudiantes']];
+      var items = [['inicio', 'inicio', 'Inicio'], ['examenes', 'examen', 'Exámenes'], ['banco', 'banco', 'Banco'], ['reportes', 'grafica', 'Reportes'], ['calificaciones', 'lista', 'Calificaciones'], ['participa', 'estrella', 'Participa'], ['estudiantes', 'usuarios', 'Estudiantes']];
       if (p.yo.rol === 'ADMIN') items.push(['docentes', 'docentes', 'Docentes']);
       if (p.yo.dueno) items.push(['membresias', 'premio', 'Membresías']);
       items.push(['ayuda', 'ayuda', 'Ayuda'], ['cuenta', 'cuenta', 'Mi cuenta']);
@@ -288,6 +289,7 @@
     parar(); S.vista = v; window.scrollTo(0, 0); $('pagina').onclick = null;
     document.querySelectorAll('.nav').forEach(function (n) { n.classList.toggle('on', n.dataset.ir === v || (v === 'editor' || v === 'resultados') && n.dataset.ir === 'examenes'); });
     ({ inicio: inicio, examenes: examenes, banco: banco, reportes: reportes, estudiantes: estudiantes, docentes: docentes, membresias: membresias, ayuda: ayuda, cuenta: cuenta, editor: editor, resultados: resultados,
+      participa: function () { window.PARTICIPA({ A: A, panel: S.panel, yo: S.yo, cabeza: cabeza, modal: modal, cerrarModal: cerrarModal }); },
       calificaciones: function () { window.CALIF({ A: A, panel: S.panel, yo: S.yo, excel: bajarExcel, cabeza: cabeza, kpi: kpi, modal: modal, cerrarModal: cerrarModal }); } })[v](arg);   // libreta en calif.js
   }
 
@@ -1305,11 +1307,12 @@
     $('pagina').innerHTML = cabeza('Estudiantes', 'Las listas que ven tus estudiantes al entrar a un examen.') +
       '<div class="filtros"><select class="entrada" id="eCurso">' + cursos.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select><span class="suave pequeno" id="eCuenta"></span>' +
       '<button class="btn claro" id="eTarjetas" title="Imprime una tarjeta por estudiante con su PIN para entrar a los exámenes">' + ICO('imprimir') + ' Tarjetas de PIN</button>' +
-      '<button class="btn claro" id="eGrupos" title="Sublistas del curso: recuperación, avanzados…">' + ICO('usuarios') + ' Grupos</button></div><div id="eGruposL" class="chips-n" style="margin:-4px 0 12px"></div>' +
+      '<button class="btn claro" id="eGrupos" title="Sublistas del curso: recuperación, avanzados…">' + ICO('usuarios') + ' Grupos</button>' +
+      (S.yo.rol === 'ADMIN' || S.yo.venta ? '<button class="btn primario" id="eNuevo" title="Crea un curso tuyo y luego pega su lista">' + ICO('mas') + ' Curso nuevo</button>' : '') + '</div><div id="eGruposL" class="chips-n" style="margin:-4px 0 12px"></div>' +
       '<div class="dos"><div class="tarjeta desliza" id="eLista"></div><div class="tarjeta"><h3>' + ICO('mas') + ' Agregar estudiantes</h3><p class="suave pequeno">Pega los nombres, uno por línea (puedes copiarlos de Excel).</p>' +
       '<textarea class="entrada" id="ePegar" style="min-height:180px" placeholder="Ana María Pérez\nLuis Gómez"></textarea><button class="btn primario" id="eAgregar" style="margin-top:10px">' + ICO('check') + ' Agregar a la lista</button></div></div>';
     function cargar() {
-      var c = $('eCurso').value; if (!c) { $('eLista').innerHTML = '<p class="suave">No tienes cursos asignados.</p>'; return; }
+      var c = $('eCurso').value; if (!c) { $('eLista').innerHTML = '<p class="suave">' + ($('eNuevo') ? 'Todavía no tienes cursos. Toca «Curso nuevo» para crear el primero.' : 'No tienes cursos asignados. Pide a la administración del centro que te los asigne.') + '</p>'; return; }
       $('eLista').innerHTML = '<div class="girar" style="margin:20px auto"></div>';
       A({ action: 'estudiantes', curso: c }).then(function (r) {
         lista = r.estudiantes;
@@ -1338,6 +1341,17 @@
       if ($('gBorrar')) $('gBorrar').onclick = function () { if (confirm('¿Quitar el grupo «' + g + '»? Los estudiantes siguen en el curso.')) A({ action: 'guardarGrupo', curso: c, grupo: g, borrar: true }).then(fin('Grupo quitado')).catch(mal); };
     }
     $('eGrupos').onclick = function () { editarGrupo(''); };
+    if ($('eNuevo')) $('eNuevo').onclick = function () {
+      modal('<h2>' + ICO('mas') + ' Curso nuevo</h2><p class="suave pequeno">Luego pegas la lista de estudiantes y ya puedes crear exámenes para ese curso.</p>' +
+        '<label class="campo"><span>Curso</span><input class="entrada" id="cnCurso" maxlength="40" placeholder="Ej.: 4toA, 2do B, Grupo 101"></label>' +
+        '<label class="campo"><span>Materia</span><input class="entrada" id="cnMateria" maxlength="80" placeholder="Ej.: Matemática"></label>' +
+        '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn claro" data-cerrar>Cerrar</button><button class="btn primario" id="cnOk">' + ICO('check') + ' Crear</button></div>');
+      $('cnOk').onclick = function () {
+        A({ action: 'crearCurso', curso: $('cnCurso').value, materia: $('cnMateria').value }).then(function (r) {
+          return refrescarPanel().then(function () { cerrarModal(); AVISO('Curso creado'); estudiantes(); $('eCurso').value = r.curso; $('eCurso').onchange(); });
+        }).catch(function (er) { AVISO(er.message, 'error'); });
+      };
+    };
     $('eGruposL').onclick = function (e) { var b = e.target.closest('[data-grupo]'); if (b) editarGrupo(b.dataset.grupo); };
     $('eLista').onclick = function (e) {
       var b = e.target.closest('[data-pin]'); if (!b) return;
