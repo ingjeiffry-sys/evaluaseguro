@@ -9,6 +9,8 @@
   var METODOS = [['ruleta', '🎡', 'Ruleta'], ['traga', '🎰', 'Tragamonedas'], ['palitos', '🥢', 'Palitos'], ['cartas', '🃏', 'Cartas boca abajo'], ['carrera', '🏎️', 'Carrera'],
     ['tombola', '🎱', 'Tómbola'], ['dado', '🎲', 'Dado'], ['caja', '🎁', 'Caja sorpresa'], ['clavos', '📍', 'Caída por clavos'], ['globos', '🎈', 'Globos'],
     ['rasca', '🪙', 'Rasca y gana'], ['pecera', '🐟', 'Pecera'], ['bomba', '💣', 'Bomba'], ['duelo', '⚔️', 'Duelo'], ['cohete', '🚀', 'Cohete']];
+  var LIBRES = ['ruleta', 'palitos', 'cartas', 'dado', 'globos'];   // plan Gratis (EvaluaSeguro): estas 5; las demás son Pro
+  function bloqueado(m) { return !!(C.panel && C.panel.yo && C.panel.yo.gratis) && LIBRES.indexOf(m) < 0; }
   var COLORES = ['#7c4dff', '#ff7043', '#26a69a', '#ffca28', '#42a5f5', '#ec407a', '#66bb6a', '#ab47bc', '#ffa726', '#29b6f6'];
 
   var css = document.createElement('style');
@@ -193,12 +195,14 @@
   function presentes() { return V.estudiantes.filter(function (n) { return !SES.ausentes[n]; }); }
 
   function inicioSesion() {
-    pro('<h2 style="margin:0">¿Cómo elegimos hoy?</h2><div class="met">' + METODOS.map(function (m) { return '<button data-a="met" data-m="' + m[0] + '" class="' + (SES.metodo === m[0] ? 'on' : '') + '"><span>' + m[1] + '</span>' + m[2] + '</button>'; }).join('') +
+    pro('<h2 style="margin:0">¿Cómo elegimos hoy?</h2><div class="met">' + METODOS.map(function (m) { return '<button data-a="met" data-m="' + m[0] + '" class="' + (SES.metodo === m[0] ? 'on' : '') + '"><span>' + (bloqueado(m[0]) ? '🔒' : m[1]) + '</span>' + m[2] + '</button>'; }).join('') +
       '<button data-a="met" data-m="azar"><span>✨</span>Sorpresa</button></div>' +
       '<p style="margin:0">Toca a los ausentes para quitarlos:</p><div class="lista">' + V.estudiantes.map(function (n) { return '<label data-a="aus" data-n="' + esc(n) + '" class="' + (SES.ausentes[n] ? 'aus' : '') + '">' + esc(n) + ' <small>(' + (V.acumulado[n] || { turnos: 0 }).turnos + ')</small></label>'; }).join('') + '</div>' +
       '<p><button class="bt si" data-a="elegir" style="font-size:24px;padding:14px 34px">¡Elegir estudiante!</button> <button class="bt" data-a="manual">Elegir yo</button></p>');
   }
-  ACC.met = function (b) { SES.metodo = b.dataset.m; document.querySelectorAll('#paPro .met button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+  ACC.met = function (b) {
+    if (bloqueado(b.dataset.m)) { if (window.ES_PRO) window.ES_PRO('Esta forma de elegir es del plan Pro. En el plan Gratis tienes Ruleta, Palitos, Cartas, Dado y Globos.'); return; }
+    SES.metodo = b.dataset.m; document.querySelectorAll('#paPro .met button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
   ACC.aus = function (b) { var n = b.dataset.n; SES.ausentes[n] = !SES.ausentes[n]; b.classList.toggle('aus', !!SES.ausentes[n]); };
   ACC.manual = function () {
     pro('<h2>Elige al estudiante</h2><div class="lista">' + presentes().map(function (n) { return '<label data-a="manualSi" data-n="' + esc(n) + '">' + esc(n) + '</label>'; }).join('') + '</div>');
@@ -207,7 +211,8 @@
   ACC.elegir = function () {
     var pres = presentes(); if (!pres.length) return AVISO('No hay estudiantes presentes.', 'error');
     if (SES.turnos >= V.config.turnos) return marcador(true);
-    var g = elegir(pres), m = SES.metodo === 'azar' ? METODOS[Math.floor(Math.random() * METODOS.length)][0] : SES.metodo;
+    var lista = METODOS.map(function (x) { return x[0]; }).filter(function (x) { return !bloqueado(x); });
+    var g = elegir(pres), m = SES.metodo === 'azar' ? lista[Math.floor(Math.random() * lista.length)] : SES.metodo;
     if (m === 'duelo') { var otro = elegir(pres.filter(function (n) { return n !== g; })) || g; return ANIM.duelo(pres, g, otro); }
     ANIM[m](pres, g, function () { turno(g); });
   };

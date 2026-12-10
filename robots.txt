@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /docente.html
+
+Sitemap: https://evaluaseguro.com/sitemap.xml

@@ -15,6 +15,8 @@
 <meta property="og:title" content="EvaluaSeguro · Exámenes en línea que no se pueden copiar">
 <meta property="og:description" content="Crea el examen, comparte el código y mira cada respuesta en vivo. Antitrampa, corrección automática y reportes en Excel y PDF.">
 <meta property="og:url" content="https://evaluaseguro.com/">
+<link rel="canonical" href="https://evaluaseguro.com/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"EvaluaSeguro","applicationCategory":"EducationalApplication","operatingSystem":"Web","url":"https://evaluaseguro.com/","inLanguage":"es","description":"Plataforma de exámenes en línea para docentes y centros educativos: 30 tipos de pregunta, antitrampa, resultados en vivo, corrección automática, calificaciones y preguntas de participación en clase.","offers":[{"@type":"Offer","name":"Gratis","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Pro mensual","price":"5","priceCurrency":"USD"},{"@type":"Offer","name":"Pro anual","price":"48","priceCurrency":"USD"}]}</script>
 <meta property="og:locale" content="es_DO">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2331e8c0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M32 4 56 13v18c0 15-10 25-24 29C18 56 8 46 8 31V13Z' fill='url(%23g)'/%3E%3Cpath d='m21 32 8 8 15-16' fill='none' stroke='%23120d33' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -396,8 +398,8 @@
         <a class="estudiante revelar" style="--d:.3s" href="examen.html">Soy estudiante, tengo un código <span aria-hidden="true">→</span></a>
         <div class="cifras revelar" style="--d:.36s">
           <div><strong data-contar="30">30</strong><span>tipos de pregunta</span></div>
-          <div><strong data-contar="0" data-prefijo="RD$">RD$0</strong><span>para instalar</span></div>
-          <div><strong data-contar="14">14</strong><span>días de prueba gratis</span></div>
+          <div><strong data-contar="0" data-prefijo="US$">US$0</strong><span>plan Gratis para siempre</span></div>
+          <div><strong data-contar="14">14</strong><span>días de Pro al empezar</span></div>
         </div>
       </div>
 
@@ -510,8 +512,8 @@
         </div>
         <aside class="demo-panel">
           <h3>¿Y el panel docente?</h3>
-          <p>Para probar el panel (crear exámenes, la rejilla en vivo, la IA y los reportes) solicita la prueba gratis: 14 días con todas las funciones.</p>
-          <button class="btn btn-claro" type="button" data-plan="prueba">Solicitar prueba gratis</button>
+          <p>Para probar el panel (crear exámenes, la rejilla en vivo, la IA y los reportes) crea tu cuenta gratis: los primeros 14 días tienes todo lo de Pro y después sigues en el plan Gratis, sin pagar nada.</p>
+          <button class="btn btn-claro" type="button" data-plan="prueba">Crear cuenta gratis</button>
         </aside>
         <form class="sel-demo" id="selDemo" novalidate aria-label="Elegir la demo">
           <div class="sel-fila">
@@ -603,7 +605,7 @@
         <p>Empieza gratis. Sin tarjeta de crédito.</p>
       </div>
       <div class="precios" id="planes"></div>
-      <p class="letra revelar">Precios en pesos dominicanos. Pago por transferencia bancaria.<br><small>*La IA integrada depende de servicios externos: el cupo puede ajustarse y en horas de mucha demanda puede tardar o no estar disponible. Con tu propia IA conectada no dependes de ese cupo.</small></p>
+      <p class="letra revelar">Precios en dólares. Pago por transferencia bancaria (República Dominicana); PayPal muy pronto.<br><small>*La IA integrada depende de servicios externos: el cupo puede ajustarse y en horas de mucha demanda puede tardar o no estar disponible. Con tu propia IA conectada no dependes de ese cupo.</small></p>
     </div>
   </section>
 
@@ -684,16 +686,16 @@
   var CONTACTO = { whatsapp: '', correo: '' };
 
   // Precios: edita aquí y la sección y el formulario se actualizan solos. El id es el que recibe el servidor.
-  var DOCENTE_INCLUYE = ['1 docente', 'Exámenes y estudiantes ilimitados', 'IA integrada incluida para generar exámenes (cupo diario, actualmente hasta 3 por día*)', 'Conectar tu propia IA', 'Rejilla en vivo', 'Antitrampa con PIN por estudiante', 'Reportes en Excel y PDF'];
+  var DOCENTE_INCLUYE = ['Todo lo del plan Gratis, sin límites', 'Los 30 tipos de pregunta', 'IA integrada todos los días (cupo diario, actualmente hasta 3*) y conectar tu propia IA', 'Antitrampa completa: PIN, señuelo anti-IA y rejilla en vivo', 'Calificaciones y boletines', 'Excel, PDF y Word', 'Banco de exámenes', 'Participa: las 15 formas de elegir'];
   var PLANES = [
-    { id: 'prueba', nombre: 'Prueba gratis', desc: 'Conoce todo sin compromiso.', precio: 'RD$0', periodo: '14 días', extra: '', boton: 'Empezar gratis',
-      incluye: ['Todas las funciones', 'Exámenes y prácticas', 'IA integrada incluida para generar exámenes (cupo diario, actualmente hasta 3 por día*)', 'Conectar tu propia IA', 'Rejilla en vivo'] },
-    { id: 'docente_mensual', nombre: 'Docente', desc: 'Para un docente con sus cursos.', precio: 'RD$350', periodo: '/mes', extra: '', boton: 'Elegir mensual',
+    { id: 'prueba', nombre: 'Gratis', desc: 'Para siempre, sin tarjeta. Empiezas con todo lo de Pro por 14 días.', precio: 'US$0', periodo: 'para siempre', extra: '', boton: 'Crear cuenta gratis',
+      incluye: ['Hasta 3 cursos y 40 estudiantes por curso', 'Hasta 10 exámenes activos a la vez', '6 tipos de pregunta (selección, V/F, corta, ordenar, relacionar, completar)', 'Antitrampa básica', 'Participa con 5 formas de elegir', '1 examen con IA por semana*'] },
+    { id: 'docente_mensual', nombre: 'Pro', desc: 'Para un docente con todos sus cursos.', precio: 'US$5', periodo: '/mes', extra: '', boton: 'Elegir mensual',
       incluye: DOCENTE_INCLUYE },
-    { id: 'docente_anual', nombre: 'Docente anual', desc: 'El mismo plan, pagando una vez al año.', precio: 'RD$3,500', periodo: '/año', extra: '2 meses gratis', boton: 'Elegir anual', destacado: true,
-      incluye: DOCENTE_INCLUYE.concat(['Un solo pago al año: ahorras RD$700']) },
-    { id: 'centro', nombre: 'Centro educativo', desc: 'Para todo el equipo docente.', precio: 'Desde RD$3,000', periodo: '/mes', extra: 'Hasta 15 docentes', boton: 'Solicitar para mi centro',
-      incluye: ['Hasta 15 docentes con cuenta propia', 'Cuenta de Administración del centro: ve los exámenes, resultados y reportes de todo el centro', 'Cursos, estudiantes y exámenes ilimitados', 'Tarjetas de PIN por curso', 'IA integrada incluida para cada docente (cupo diario, actualmente hasta 3 exámenes por día cada uno*) y cada docente puede conectar su propia IA', 'Reportes por curso en Excel y PDF', 'Acompañamiento para empezar: carga de cursos y estudiantes'] }
+    { id: 'docente_anual', nombre: 'Pro anual', desc: 'El mismo plan, pagando una vez al año.', precio: 'US$48', periodo: '/año', extra: 'Ahorras 20 %', boton: 'Elegir anual', destacado: true,
+      incluye: DOCENTE_INCLUYE.concat(['Un solo pago al año: ahorras US$12']) },
+    { id: 'centro', nombre: 'Centro educativo', desc: 'Para todo el equipo docente.', precio: 'Desde US$300', periodo: '/año', extra: 'Hasta 15 docentes', boton: 'Solicitar para mi centro',
+      incluye: ['Hasta 15 docentes con plan Pro', 'Cuenta de Administración del centro: ve los exámenes, resultados y reportes de todo el centro', 'Cursos, estudiantes y exámenes ilimitados', 'Tarjetas de PIN por curso', 'IA integrada para cada docente (cupo diario*) y cada uno puede conectar su propia IA', 'Reportes por curso y soporte directo'] }
   ];
 
   var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -790,7 +792,7 @@
     var plan = planPorId(res.plan || d.plan) || planPorId(d.plan), gratis = plan.id === 'prueba', h = '';
     if (res.activacion) {
       h += '<h3 tabindex="-1">Tu cuenta está lista</h3>';
-      if (gratis) h += '<span class="sello">Tienes 14 días gratis</span>';
+      if (gratis) h += '<span class="sello">Tienes 14 días de Pro gratis</span>';
       h += '<div class="datos">' + (res.usuario ? copiable('Usuario', res.usuario) : '') + copiable('Código de activación', res.activacion) + '</div>' +
         '<p>Entra al panel docente, abre la pestaña <strong>Activar mi cuenta</strong> y crea tu contraseña con este código.</p>' +
         '<a class="btn btn-menta" href="docente.html">Activar mi cuenta</a>';

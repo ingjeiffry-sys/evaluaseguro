@@ -4,3 +4,5 @@ window.MARCA = 'EvaluaSeguro';
 window.LOGO = '';
 // Datos de pago que muestra la página de venta al solicitar un plan de pago (titular vacío = no se muestra).
 window.PAGO = { banco: 'Banreservas', tipo: 'Transferencia bancaria', cuenta: '9606391516', titular: 'Jeiffry García Portalatín', instrucciones: 'En la nota de la transferencia escribe tu código de solicitud y tu nombre.' };
+// Entrar con Google: pega aquí el ID de cliente OAuth (termina en .apps.googleusercontent.com). Vacío = el botón no aparece.
+window.GOOGLE_CLIENT_ID = '';

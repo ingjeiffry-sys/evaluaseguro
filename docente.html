@@ -184,6 +184,7 @@
         <div class="error" id="aError"></div>
         <button class="btn primario ancho" type="submit">Entrar</button>
       </form>
+      <div id="gEntrar" class="oculto" style="margin-top:14px;text-align:center"><p class="suave pequeno" style="margin:0 0 8px">o, sin contraseña</p><div id="gBtn" style="display:inline-block"></div><div class="error" id="gError"></div></div>
       <form id="fActivar" class="oculto">
         <p class="suave pequeno" style="margin-top:0">La coordinación te entrega tu usuario y un código de activación. Aquí creas tu propia contraseña.</p>
         <label class="campo"><span>Usuario</span><input class="entrada" id="vUsuario" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
@@ -225,9 +226,19 @@
   function A(datos) {
     return API(Object.assign({ token: S.token }, datos)).catch(function (e) {
       if (e.sesion === 'fin') { cerrarSesion(); AVISO(e.message, 'error'); }
+      if (/\[PRO\]/.test(e.message)) { e.message = e.message.replace(/\s*\[PRO\]/, ''); setTimeout(function () { ofrecerPro(e.message); }, 0); }
       throw e;
     });
   }
+  /** Plan Gratis (venta): ventana con lo que da Pro y botón a Mi cuenta ▸ planes. */
+  function ofrecerPro(msg) {
+    modal('<h2>' + ICO('premio') + ' Pásate a Pro</h2>' + (msg ? '<p>' + esc(msg) + '</p>' : '') +
+      '<ul class="suave"><li>Cursos, estudiantes y exámenes sin límite</li><li>Los 30 tipos de pregunta</li><li>Calificaciones, boletines, Excel y PDF</li><li>Banco de exámenes y Conectar mi IA</li><li>IA todos los días y las 15 formas de elegir de Participa</li></ul>' +
+      '<p><button class="btn primario" id="proVer">' + ICO('premio') + ' Ver planes</button> <button class="btn fantasma" id="proNo">Ahora no</button></p>');
+    $('proNo').onclick = cerrarModal; $('proVer').onclick = function () { cerrarModal(); ir('cuenta'); };
+  }
+  window.ES_PRO = ofrecerPro;
+  function esGratis() { return !!(S.panel && S.panel.yo.gratis); }
   function cargando(msg) { $('pagina').innerHTML = '<div class="cargando"><div class="girar"></div><p>' + esc(msg || 'Cargando…') + '</p></div>'; }
   function cerrarSesion() { try { sessionStorage.removeItem('es-token'); } catch (e) {} S.token = ''; parar(); $('vApp').classList.add('oculto'); $('vAcceso').classList.remove('oculto'); }
   function parar() { if (S.vivo) { clearInterval(S.vivo); S.vivo = null; } }
@@ -244,6 +255,19 @@
     var b = e.submitter || this.querySelector('button'); b.disabled = true;
     API({ action: 'login', usuario: $('aUsuario').value, clave: $('aClave').value, modo: modoEntrada() }).then(entrar).catch(function (er) { $('aError').textContent = er.message; }).then(function () { b.disabled = false; });
   };
+  /* Entrar con Google (solo si config.js trae GOOGLE_CLIENT_ID; el servidor verifica el token con Google). */
+  if (window.GOOGLE_CLIENT_ID) {
+    var gs = document.createElement('script'); gs.src = 'https://accounts.google.com/gsi/client'; gs.async = true;
+    gs.onload = function () {
+      google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT_ID, callback: function (r) {
+        $('gError').textContent = '';
+        API({ action: 'entrarGoogle', credencial: r.credential, modo: modoEntrada() }).then(function (x) { entrar(x); if (x.nueva) AVISO('¡Bienvenido! Tienes ' + 'Pro gratis por unos días; luego sigues en el plan Gratis.'); }).catch(function (er) { $('gError').textContent = er.message; });
+      } });
+      google.accounts.id.renderButton($('gBtn'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es' });
+      $('gEntrar').classList.remove('oculto');
+    };
+    document.head.appendChild(gs);
+  }
   function modoEntrada() { var b = document.querySelector('#aModo .on'); return b ? b.dataset.modo : 'DOCENTE'; }
   $('aModo').onclick = function (e) { var b = e.target.closest('[data-modo]'); if (!b) return; document.querySelectorAll('#aModo [data-modo]').forEach(function (x) { x.classList.toggle('on', x === b); }); try { localStorage.setItem('es-modo', b.dataset.modo); } catch (er) {} };
   try { if (localStorage.getItem('es-modo') === 'ADMIN') $('aModo').querySelector('[data-modo="ADMIN"]').click(); } catch (er) {}
@@ -305,6 +329,7 @@
   function archivo(t) { return String(t).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 90); }
   /** hojas = [{ nombre, filas: [[encabezados], [...], ...] }] */
   function bajarExcel(nombre, hojas) {
+    if (esGratis()) { ofrecerPro('Descargar en Excel es del plan Pro.'); return Promise.resolve(); }
     return libs().then(function () {
       var wb = XLSX.utils.book_new();
       hojas.forEach(function (h) {
@@ -317,6 +342,7 @@
   }
   /** Tabla en PDF carta; minimo marca en rojo las notas bajas de las columnas desdeCol en adelante. */
   function bajarPdf(nombre, titulo, sub, cab, filas, opc) {
+    if (esGratis()) { ofrecerPro('Descargar en PDF es del plan Pro.'); return Promise.resolve(); }
     opc = opc || {};
     return libs().then(function () {
       var doc = new jspdf.jsPDF({ orientation: opc.horizontal ? 'landscape' : 'portrait', unit: 'pt', format: 'letter' }), H = doc.internal.pageSize.getHeight();
@@ -399,6 +425,9 @@
 
   /** Plan y días que quedan (solo en la instalación de venta). soloAviso: nada si faltan más de 5 días. */
   function avisoMembresia(soloAviso) {
+    var gr = S.panel && S.panel.yo.gratis;
+    if (gr) return '<div class="tarjeta" style="margin-bottom:14px;border-left:5px solid var(--acento)"><b>' + ICO('premio') + ' Plan Gratis</b> <button class="btn primario mini" onclick="ES_PRO()">Pasar a Pro</button>' +
+      '<p class="suave pequeno" style="margin:6px 0 0">Hasta ' + gr.cursos + ' cursos, ' + gr.estudiantes + ' estudiantes por curso, ' + gr.examenesActivos + ' exámenes activos, ' + gr.iaSemana + ' generación con IA por semana y los tipos ' + esc(gr.tipos.join(', ')) + '. Tus estudiantes entran sin límite de días.</p></div>';
     var m = S.panel && S.panel.yo.membresia; if (!m || soloAviso && !m.vencida && m.dias > 5) return '';
     var f = String(m.vence).split('-').reverse().join('/'), col = m.vencida ? 'rojo' : m.dias <= 5 ? 'amarillo' : 'verde';
     return '<div class="tarjeta" style="margin-bottom:14px;border-left:5px solid var(--' + col + ')"><b>' + ICO('premio') + ' ' + esc(m.plan) + '</b> <span class="pildora ' + col + '">' +
