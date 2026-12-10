@@ -91,7 +91,7 @@
 })();
 
 /* Versión visible de la plataforma: llena los elementos [data-version]. */
-window.ES_VERSION = '2.7';
+window.ES_VERSION = '4.0';
 document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('[data-version]').forEach(function (e) { e.textContent = 'v' + window.ES_VERSION; }); });
 
 /* Marca: nombre y logo de config.js (MARCA, LOGO). Una instalación de venta cambia solo config.js. */
