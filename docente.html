@@ -178,11 +178,22 @@
     <div style="padding:22px 26px 26px">
       <div class="segmento" style="margin-bottom:16px"><button class="on" data-acc="entrar">Entrar</button><button data-acc="activar">Activar mi cuenta</button></div>
       <form id="fEntrar">
-        <label class="campo"><span>Usuario</span><input class="entrada" id="aUsuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre.apellido"></label>
+        <label class="campo"><span>Correo o usuario</span><input class="entrada" id="aUsuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tucorreo@gmail.com o nombre.apellido"></label>
         <label class="campo"><span>Contraseña</span><input class="entrada" id="aClave" type="password" autocomplete="current-password"></label>
         <div class="campo"><span>Entrar como</span><div class="segmento" id="aModo"><button type="button" class="on" data-modo="DOCENTE">Docente</button><button type="button" data-modo="ADMIN">Administración</button></div></div>
         <div class="error" id="aError"></div>
         <button class="btn primario ancho" type="submit">Entrar</button>
+        <p style="text-align:center;margin:10px 0 0"><a href="#" id="aOlvide" class="pequeno">¿Olvidaste tu contraseña?</a></p>
+      </form>
+      <form id="fOlvide" class="oculto">
+        <p class="suave pequeno" style="margin-top:0">Te enviamos un código a tu correo para crear una contraseña nueva.</p>
+        <label class="campo"><span>Correo o usuario</span><input class="entrada" id="oCuenta" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <div id="oPaso2" class="oculto"><label class="campo"><span>Código de 6 cifras</span><input class="entrada" id="oCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+        <label class="campo"><span>Nueva contraseña (mínimo 8)</span><input class="entrada" id="oClave" type="password" autocomplete="new-password"></label>
+        <label class="campo"><span>Repite la contraseña</span><input class="entrada" id="oClave2" type="password" autocomplete="new-password"></label></div>
+        <p class="pequeno" id="oMsg"></p><div class="error" id="oError"></div>
+        <button class="btn primario ancho" type="submit" id="oBtn">Enviarme el código</button>
+        <p style="text-align:center;margin:10px 0 0"><a href="#" id="oVolver" class="pequeno">Volver a entrar</a></p>
       </form>
       <div id="gEntrar" class="oculto" style="margin-top:14px;text-align:center"><p class="suave pequeno" style="margin:0 0 8px">o, sin contraseña</p><div id="gBtn" style="display:inline-block"></div><div class="error" id="gError"></div></div>
       <form id="fActivar" class="oculto">
@@ -247,7 +258,7 @@
   document.querySelectorAll('[data-acc]').forEach(function (b) {
     b.onclick = function () {
       document.querySelectorAll('[data-acc]').forEach(function (x) { x.classList.toggle('on', x === b); });
-      $('fEntrar').classList.toggle('oculto', b.dataset.acc !== 'entrar'); $('fActivar').classList.toggle('oculto', b.dataset.acc !== 'activar');
+      $('fEntrar').classList.toggle('oculto', b.dataset.acc !== 'entrar'); $('fActivar').classList.toggle('oculto', b.dataset.acc !== 'activar'); $('fOlvide').classList.add('oculto');
     };
   });
   $('fEntrar').onsubmit = function (e) {
@@ -268,6 +279,18 @@
     };
     document.head.appendChild(gs);
   }
+  /* Olvidé mi contraseña: paso 1 pide el código, paso 2 lo usa con la contraseña nueva. */
+  function verOlvide(si) { $('fEntrar').classList.toggle('oculto', si); $('fOlvide').classList.toggle('oculto', !si); $('gEntrar').classList.toggle('oculto', si || !window.GOOGLE_CLIENT_ID); if (si) { $('oCuenta').value = $('aUsuario').value; $('oCuenta').focus(); } }
+  $('aOlvide').onclick = function (e) { e.preventDefault(); verOlvide(true); };
+  $('oVolver').onclick = function (e) { e.preventDefault(); verOlvide(false); };
+  $('fOlvide').onsubmit = function (e) {
+    e.preventDefault(); $('oError').textContent = ''; var b = $('oBtn'), paso2 = !$('oPaso2').classList.contains('oculto');
+    if (paso2 && $('oClave').value !== $('oClave2').value) { $('oError').textContent = 'Las contraseñas no son iguales.'; return; }
+    b.disabled = true;
+    (paso2 ? API({ action: 'restablecerClave', cuenta: $('oCuenta').value, codigo: $('oCodigo').value, clave: $('oClave').value, modo: modoEntrada() }).then(function (r) { verOlvide(false); entrar(r); AVISO('Contraseña nueva guardada.'); })
+      : API({ action: 'olvideClave', cuenta: $('oCuenta').value }).then(function (r) { $('oMsg').textContent = r.mensaje; $('oPaso2').classList.remove('oculto'); b.textContent = 'Guardar y entrar'; }))
+      .catch(function (er) { $('oError').textContent = er.message; }).then(function () { b.disabled = false; });
+  };
   function modoEntrada() { var b = document.querySelector('#aModo .on'); return b ? b.dataset.modo : 'DOCENTE'; }
   $('aModo').onclick = function (e) { var b = e.target.closest('[data-modo]'); if (!b) return; document.querySelectorAll('#aModo [data-modo]').forEach(function (x) { x.classList.toggle('on', x === b); }); try { localStorage.setItem('es-modo', b.dataset.modo); } catch (er) {} };
   try { if (localStorage.getItem('es-modo') === 'ADMIN') $('aModo').querySelector('[data-modo="ADMIN"]').click(); } catch (er) {}
@@ -425,6 +448,10 @@
 
   /** Plan y días que quedan (solo en la instalación de venta). soloAviso: nada si faltan más de 5 días. */
   function avisoMembresia(soloAviso) {
+    var sinCorreo = S.panel && S.panel.yo.venta && !S.panel.yo.correo ? '<div class="tarjeta" style="margin-bottom:14px;border-left:5px solid var(--amarillo)"><b>' + ICO('llave') + ' Agrega tu correo</b> <button class="btn claro mini" onclick="ES_IR(\'cuenta\')">Agregar</button><p class="suave pequeno" style="margin:6px 0 0">Si olvidas tu contraseña, te enviamos ahí un código para recuperarla.</p></div>' : '';
+    return sinCorreo + avisoPlan(soloAviso);
+  }
+  function avisoPlan(soloAviso) {
     var gr = S.panel && S.panel.yo.gratis;
     if (gr) return '<div class="tarjeta" style="margin-bottom:14px;border-left:5px solid var(--acento)"><b>' + ICO('premio') + ' Plan Gratis</b> <button class="btn primario mini" onclick="ES_PRO()">Pasar a Pro</button>' +
       '<p class="suave pequeno" style="margin:6px 0 0">Hasta ' + gr.cursos + ' cursos, ' + gr.estudiantes + ' estudiantes por curso, ' + gr.examenesActivos + ' exámenes activos, ' + gr.iaSemana + ' generación con IA por semana y los tipos ' + esc(gr.tipos.join(', ')) + '. Tus estudiantes entran sin límite de días.</p></div>';
@@ -1552,10 +1579,28 @@
       if ($('cNueva').value !== $('cNueva2').value) { $('cError').textContent = 'Las contraseñas nuevas no son iguales.'; return; }
       A({ action: 'cambiarClave', actual: $('cActual').value, clave: $('cNueva').value }).then(function () { AVISO('Contraseña cambiada'); e.target.reset(); }).catch(function (er) { $('cError').textContent = er.message; });
     };
+    miCorreo();
     misCentros();
     renovarPlan();
     conectarIA();
     if (window.ES_CLAVE_IA) window.ES_CLAVE_IA($('pagina'));
+  }
+
+  /* ---------- Mi correo (para recuperar la contraseña) ---------- */
+  function miCorreo() {
+    var y = S.panel.yo, caja = document.createElement('div'); caja.className = 'tarjeta'; caja.style.marginTop = '14px';
+    caja.innerHTML = '<h3>' + ICO('llave') + ' Correo para recuperar tu contraseña</h3>' + (y.correo ? '<p>Tu correo: <b>' + esc(y.correo) + '</b>. Puedes entrar con él o con tu usuario <b>' + esc(y.usuario) + '</b>.</p>' :
+      '<p class="suave">Tu cuenta no tiene correo. Agrégalo: si olvidas la contraseña, te enviamos ahí un código para crear otra.</p>') +
+      '<div class="fila"><label class="campo"><span>' + (y.correo ? 'Cambiar a' : 'Correo') + '</span><input class="entrada" id="mcCorreo" type="email" autocomplete="email"></label>' +
+      '<label class="campo oculto" id="mcCodCaja"><span>Código que te llegó</span><input class="entrada" id="mcCodigo" inputmode="numeric" maxlength="6"></label></div>' +
+      '<div class="error" id="mcError"></div><button class="btn primario" id="mcOk">Enviar código</button>';
+    $('pagina').appendChild(caja);
+    $('mcOk').onclick = function () {
+      var b = this, paso2 = !$('mcCodCaja').classList.contains('oculto'); b.disabled = true; $('mcError').textContent = '';
+      (paso2 ? A({ action: 'correoGuardar', codigo: $('mcCodigo').value }).then(function (r) { S.panel.yo.correo = r.correo; AVISO('Correo guardado.'); cuenta(); })
+        : A({ action: 'correoCodigo', correo: $('mcCorreo').value }).then(function (r) { AVISO(r.mensaje); $('mcCodCaja').classList.remove('oculto'); b.textContent = 'Confirmar correo'; }))
+        .catch(function (er) { $('mcError').textContent = er.message; }).then(function () { b.disabled = false; });
+    };
   }
 
   /* ---------- Renovar o cambiar de plan (instalación de venta) ---------- */
